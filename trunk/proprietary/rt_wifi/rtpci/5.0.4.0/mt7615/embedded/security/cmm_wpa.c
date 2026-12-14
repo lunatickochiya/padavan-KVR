@@ -5744,6 +5744,12 @@ static VOID WpaEAPOLKeyAction(
 		/* An EAPOL-Key frame that is sent by the Supplicant in response to an EAPOL-*/
 		/* Key frame from the Authenticator must not have the Ack bit set.*/
 		if (peerKeyInfo.KeyAck == 1) {
+			if (IS_ENTRY_CLIENT(pEntry)) {
+				MTWF_LOG(DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_WARN,
+					("AP drop EAPOL-Key with KeyAck=1 from STA %02x:%02x:%02x:%02x:%02x:%02x\n",
+					 PRINT_MAC(pHeader->Addr2)));
+				return;
+			}
 			/* The frame is snet by Authenticator. So the Supplicant side shall handle this.*/
 			/*
 				IOT with 3COM 3CRWE454G72, Mode : WL-525 : According to 802.11i spec, actually we don't need to check the peerKeyInfo.Secure == 0 form peer RootAP
@@ -5781,6 +5787,12 @@ static VOID WpaEAPOLKeyAction(
 					PeerGroupMsg1Action(pAd, pEntry, &pEntry->SecConfig, Elem);
 			}
 		} else {
+			if (IS_ENTRY_AP(pEntry)) {
+				MTWF_LOG(DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_WARN,
+					("STA drop EAPOL-Key with KeyAck=0 from AP %02x:%02x:%02x:%02x:%02x:%02x\n",
+					 PRINT_MAC(pHeader->Addr2)));
+				return;
+			}
 			/* The frame is snet by Supplicant.So the Authenticator side shall handle this. */
 #ifdef CONFIG_AP_SUPPORT
 			if ((peerKeyInfo.KeyMic == 1) && (peerKeyInfo.Request == 1)
