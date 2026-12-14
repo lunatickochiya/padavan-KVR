@@ -58,6 +58,10 @@ SAE_INSTANCE *create_sae_instance(
 VOID delete_sae_instance(
 	IN SAE_INSTANCE *pSaeIns);
 
+VOID delete_saeinstance_entry(
+	IN SAE_CFG *pSaeCfg,
+	IN PMAC_TABLE_ENTRY pEntry);
+
 UCHAR set_sae_instance_removable(
 	IN SAE_CFG * pSaeCfg,
 	IN UCHAR *own_mac,

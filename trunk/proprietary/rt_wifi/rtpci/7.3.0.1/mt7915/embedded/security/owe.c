@@ -168,8 +168,14 @@ INT process_ecdh_element(
 	struct _SECURITY_CONFIG *sec_config = &entry->SecConfig;
 	BOOLEAN ret = MLME_SUCCESS;
 
+	if (!ext_ie_ptr)
+		return MLME_UNSPECIFY_FAIL;
+
 	if ((ext_ie_ptr->ext_ie_id == 0) && (ext_ie_ptr->length == 0))
 		return MLME_SUCCESS;
+
+	if (ie_len <= (1 + sizeof(UINT16)))
+		return MLME_UNSPECIFY_FAIL;
 
 	remain_len = ie_len - 1;/*the length which starts from group field directly.*/
 	pos = (UCHAR *)&ext_ie_ptr->group;/*start from group field directly.*/
@@ -358,7 +364,7 @@ INT build_owe_dh_ie(struct _RTMP_ADAPTER *ad,
 		  UCHAR *buf,
 		  UCHAR group)
 {
-	OWE_INFO *owe = &pentry->SecConfig.owe;
+	OWE_INFO *owe = NULL;
 
 	EC_GROUP_INFO *ec_group = NULL;
 	EC_GROUP_INFO_BI *ec_group_bi = NULL;
@@ -372,11 +378,21 @@ INT build_owe_dh_ie(struct _RTMP_ADAPTER *ad,
 	UINT16 g = group;
 	UINT pub_buf_length = 0;
 
+	if (!pentry || !buf)
+		return 0;
+
+	owe = &pentry->SecConfig.owe;
 	ec_group = (EC_GROUP_INFO *)owe->group_info;
 	ec_group_bi = (EC_GROUP_INFO_BI *)owe->group_info_bi;
 
 	generator = (BIG_INTEGER_EC_POINT *)owe->generator;
 	my_pub_key = (BIG_INTEGER_EC_POINT *)owe->pub_key;
+
+	if (!ec_group || !ec_group_bi || !my_pub_key || !my_pub_key->x || (ec_group->prime_len == 0)) {
+		MTWF_LOG(DBG_CAT_SEC, CATSEC_OWE, DBG_LVL_ERROR,
+			 ("OWE group/pubkey not initialized!\n"));
+		return 0;
+	}
 
 	if (os_alloc_mem(NULL, (UCHAR **)&pub_buf, ec_group->prime_len) == NDIS_STATUS_FAILURE) {
 		MTWF_LOG(DBG_CAT_SEC, CATSEC_OWE, DBG_LVL_ERROR,

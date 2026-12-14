@@ -1513,6 +1513,11 @@ BOOLEAN MacTableDeleteEntry(RTMP_ADAPTER *pAd, USHORT wcid, UCHAR *pAddr)
 	/*disconnect first*/
 	mac_entry_disconn_act(pAd, pEntry);
 
+#ifdef DOT11_SAE_SUPPORT
+	if (pAddr && IS_ENTRY_CLIENT(pEntry) && MAC_ADDR_EQUAL(pEntry->Addr, pAddr))
+		delete_saeinstance_entry(&pAd->SaeCfg, pEntry);
+#endif /* DOT11_SAE_SUPPORT */
+
 	NdisAcquireSpinLock(&pAd->MacTabLock);
 
 	if (pEntry &&

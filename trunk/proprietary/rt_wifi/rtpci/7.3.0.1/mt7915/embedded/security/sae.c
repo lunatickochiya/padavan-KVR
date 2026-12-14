@@ -502,6 +502,28 @@ VOID delete_sae_instance(
 	return;
 }
 
+VOID delete_saeinstance_entry(
+	IN SAE_CFG *pSaeCfg,
+	IN PMAC_TABLE_ENTRY pEntry)
+{
+	UINT32 i;
+	SAE_INSTANCE *pSaeIns;
+	UINT16 wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
+
+	if (!pSaeCfg || !pEntry)
+		return;
+
+	for (i = 0; i < wtbl_max_num; i++) {
+		pSaeIns = &pSaeCfg->sae_ins[i];
+		if ((pSaeIns->valid == TRUE) &&
+			NdisEqualMemory(pSaeIns->peer_mac, pEntry->Addr, MAC_ADDR_LEN) &&
+			(!pEntry->wdev || NdisEqualMemory(pSaeIns->own_mac, pEntry->wdev->bssid, MAC_ADDR_LEN))) {
+			delete_sae_instance(pSaeIns);
+			break;
+		}
+	}
+}
+
 UCHAR set_sae_instance_removable(
 	IN SAE_CFG *pSaeCfg,
 	IN UCHAR *own_mac,
@@ -1002,6 +1024,8 @@ UCHAR sae_handle_auth(
 				if (!pSaeIns->h2e_connect) {
 					delete_sae_instance(pSaeIns);
 					pSaeIns = NULL;
+				} else {
+					pSaeIns->removable = TRUE;
 				}
 				break;
 			}
@@ -1113,11 +1137,20 @@ UCHAR sae_handle_auth(
 
 		if (!token && sae_using_anti_clogging(pSaeCfg)) {
 			sae_build_token_req(pAd, pSaeIns, data, &data_len);
+			if (pSaeIns->state == SAE_NOTHING) {
+				delete_sae_instance(pSaeIns);
+				pSaeIns = NULL;
+			}
 			res = MLME_ANTI_CLOGGING_TOKEN_REQ;
 			break;
 		}
 
+		pSaeIns->removable = FALSE;
 		res = sae_sm_step(pAd, pSaeIns, auth_seq);
+		if (res != MLME_SUCCESS && pSaeIns->state == SAE_NOTHING) {
+			delete_sae_instance(pSaeIns);
+			pSaeIns = NULL;
+		}
 		MTWF_LOG(DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO,
 				 ("%s(): SAE_COMMIT_SEQ, res(sae_sm_step) = %d\n",
 				  __func__, res));
