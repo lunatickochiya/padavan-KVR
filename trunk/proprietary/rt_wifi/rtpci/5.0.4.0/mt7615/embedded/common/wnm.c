@@ -60,8 +60,14 @@ void wext_send_btm_query_event_newapi(PNET_DEV net_dev, const char *peer_mac_add
 	UINT16 buflen = 0;
 	char *buf;
 
+	if (!net_dev || !peer_mac_addr || !btm_query)
+		return;
+	if (btm_query_len > (0xFFFF - sizeof(struct wnm_event) - sizeof(struct btm_query_data)))
+		return;
 	buflen = sizeof(struct wnm_event) + sizeof(struct btm_query_data) + btm_query_len;
 	os_alloc_mem(NULL, (UCHAR **)&buf, buflen);
+	if (!buf)
+		return;
 	NdisZeroMemory(buf, buflen);
 
 	event_data = (struct wnm_event *)buf;
@@ -91,8 +97,14 @@ void wext_send_btm_query_event(PNET_DEV net_dev, const char *peer_mac_addr,
 	UINT16 buflen = 0;
 	char *buf;
 
+	if (!net_dev || !peer_mac_addr || !btm_query)
+		return;
+	if (btm_query_len > (0xFFFF - sizeof(*query_data)))
+		return;
 	buflen = sizeof(*query_data) + btm_query_len;
 	os_alloc_mem(NULL, (UCHAR **)&buf, buflen);
+	if (!buf)
+		return;
 	NdisZeroMemory(buf, buflen);
 	query_data = (struct btm_query_data *)buf;
 	query_data->ifindex = RtmpOsGetNetIfIndex(net_dev);
@@ -1397,7 +1409,12 @@ static VOID ReceiveBTMQuery(IN PRTMP_ADAPTER pAd,
 	MTWF_LOG(DBG_CAT_PROTO, CATPROTO_WNM, DBG_LVL_TRACE,
 		("%s()\n", __func__));
 
+	if (Elem->MsgLen < (sizeof(HEADER_802_11) + 1 + sizeof(WNMFrame->u.BTM_QUERY) - 1))
+		return;
+
 	for (APIndex = 0; APIndex < MAX_MBSSID_NUM(pAd); APIndex++) {
+		if (!pAd->ApCfg.MBSSID[APIndex].wdev.if_dev)
+			continue;
 		if (MAC_ADDR_EQUAL(WNMFrame->Hdr.Addr3, pAd->ApCfg.MBSSID[APIndex].wdev.bssid)) {
 			pWNMCtrl = &pAd->ApCfg.MBSSID[APIndex].WNMCtrl;
 			break;
@@ -1416,6 +1433,8 @@ static VOID ReceiveBTMQuery(IN PRTMP_ADAPTER pAd,
 
 #ifdef CONFIG_11KV_API_SUPPORT
 	NetDev = pAd->ApCfg.MBSSID[APIndex].wdev.if_dev;
+	if (!NetDev)
+		return;
 #endif
 
 	RTMP_SEM_EVENT_WAIT(&pWNMCtrl->BTMPeerListLock, Ret);
@@ -1522,7 +1541,12 @@ static VOID ReceiveBTMRsp(IN PRTMP_ADAPTER pAd,
 
 	printk("%s\n", __func__);
 
+	if (Elem->MsgLen < (sizeof(HEADER_802_11) + 1 + sizeof(WNMFrame->u.BTM_RSP) - 1))
+		return;
+
 	for (APIndex = 0; APIndex < MAX_MBSSID_NUM(pAd); APIndex++) {
+		if (!pAd->ApCfg.MBSSID[APIndex].wdev.if_dev)
+			continue;
 		if (MAC_ADDR_EQUAL(WNMFrame->Hdr.Addr3, pAd->ApCfg.MBSSID[APIndex].wdev.bssid)) {
 			pWNMCtrl = &pAd->ApCfg.MBSSID[APIndex].WNMCtrl;
 			break;
@@ -2493,7 +2517,12 @@ enum BTM_STATE BTMPeerCurrentState(
 void PeerWNMAction(IN PRTMP_ADAPTER pAd,
 				   IN MLME_QUEUE_ELEM * Elem)
 {
-	UCHAR Action = Elem->Msg[LENGTH_802_11 + 1];
+	UCHAR Action;
+
+	if (Elem->MsgLen < (LENGTH_802_11 + 2))
+		return;
+
+	Action = Elem->Msg[LENGTH_802_11 + 1];
 
 	switch (Action) {
 #ifdef CONFIG_AP_SUPPORT
@@ -3315,14 +3344,18 @@ VOID ReceiveWNMNotifyReq(IN PRTMP_ADAPTER pAd,
 	UINT	OptionalElementLen = (UINT)Elem->MsgLen - sizeof(HEADER_802_11) - 4; /* skip  category, action, DialogToken, type */
 	UINT	ElementID = 0, ElementLen = 0;
 #ifdef MBO_SUPPORT
-	struct wifi_dev *pWdev = wdev_search_by_address(pAd, WNMFrame->Hdr.Addr1);
+	struct wifi_dev *pWdev;
 
 	MBO_STA_CH_PREF_CDC_INFO MboStaInfoNPC;
 	MBO_STA_CH_PREF_CDC_INFO MboStaInfoCDC;
 	BOOLEAN bIndicateNPC = FALSE;
 #endif /* MBO_SUPPORT */
 
+	if (Elem->MsgLen < (sizeof(HEADER_802_11) + 4))
+		return;
+
 #ifdef MBO_SUPPORT
+	pWdev = wdev_search_by_address(pAd, WNMFrame->Hdr.Addr1);
 	NdisZeroMemory(&MboStaInfoNPC, sizeof(MBO_STA_CH_PREF_CDC_INFO));
 	COPY_MAC_ADDR(MboStaInfoNPC.mac_addr, WNMFrame->Hdr.Addr2);
 	NdisZeroMemory(&MboStaInfoCDC, sizeof(MBO_STA_CH_PREF_CDC_INFO));
@@ -3335,7 +3368,7 @@ VOID ReceiveWNMNotifyReq(IN PRTMP_ADAPTER pAd,
 	MTWF_LOG(DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_ERROR, ("%s MsgLen %ld MBSS %02x:%02x:%02x:%02x:%02x:%02x\n",
 		__func__, Elem->MsgLen, PRINT_MAC(WNMFrame->Hdr.Addr1)));
 
-	while ((pos+1) <= OptionalElementLen) {
+	while ((pos + 1) < OptionalElementLen) {
 		ElementID = WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos];
 		ElementLen = WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos+1];
 
@@ -3346,8 +3379,12 @@ VOID ReceiveWNMNotifyReq(IN PRTMP_ADAPTER pAd,
 
 		switch (ElementID) {
 		case IE_VENDOR_SPECIFIC:
-			if (NdisEqualMemory(wfa_oui, &WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos], 3)) {
-				UINT8 ouiType = WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos+3];
+			if (ElementLen >= 3 && NdisEqualMemory(wfa_oui, &WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos], 3)) {
+				UINT8 ouiType;
+
+				if (ElementLen < 4)
+					break;
+				ouiType = WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos+3];
 
 				switch (ouiType) {
 #ifdef MBO_SUPPORT
@@ -3360,6 +3397,8 @@ VOID ReceiveWNMNotifyReq(IN PRTMP_ADAPTER pAd,
 					, __func__, __LINE__, MboStaInfoNPC.npc_num, PRINT_MAC(MboStaInfoNPC.mac_addr), bIndicateNPC));
 					break;
 				case MBO_OUI_CELLULAR_DATA_CAPABILITY:
+					if (ElementLen < 5)
+						break;
 					MboStaInfoCDC.cdc = WNMFrame->u.WNM_NOTIFY_REQ.Variable[pos+4];
 					MboStaInfoCDC.npc_num = 0;
 					MboIndicateStaInfoToDaemon(pAd, &MboStaInfoCDC, MBO_MSG_CDC_UPDATE);
@@ -3409,7 +3448,12 @@ VOID ReceiveWNMNotifyRsp(IN PRTMP_ADAPTER pAd,
 
 	printk("%s\n", __func__);
 
+	if (Elem->MsgLen < (sizeof(HEADER_802_11) + 4))
+		return;
+
 	for (APIndex = 0; APIndex < MAX_MBSSID_NUM(pAd); APIndex++) {
+		if (!pAd->ApCfg.MBSSID[APIndex].wdev.if_dev)
+			continue;
 		if (MAC_ADDR_EQUAL(WNMFrame->Hdr.Addr3, pAd->ApCfg.MBSSID[APIndex].wdev.bssid)) {
 			pWNMCtrl = &pAd->ApCfg.MBSSID[APIndex].WNMCtrl;
 			break;

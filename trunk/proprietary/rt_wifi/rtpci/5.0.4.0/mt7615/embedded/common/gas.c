@@ -91,8 +91,14 @@ void wext_send_locationIE_to_daemon_event(PNET_DEV net_dev, const char *location
 	u16 buflen = 0;
 	char *buf;
 
+	if (!net_dev || !location_buf)
+		return;
+	if (location_buf_len > (0xFFFF - sizeof(*query_data)))
+		return;
 	buflen = sizeof(*query_data) + location_buf_len;
 	os_alloc_mem(NULL, (UCHAR **)&buf, buflen);
+	if (!buf)
+		return;
 	NdisZeroMemory(buf, buflen);
 	query_data = (struct location_IE *)buf;
 	/* query_data->ifindex = RtmpOsGetNetIfIndex(net_dev); */
@@ -122,8 +128,14 @@ void wext_send_anqp_req_event(PNET_DEV net_dev, const char *peer_mac_addr,
 	UINT16 buflen = 0;
 	char *buf;
 
+	if (!net_dev || !peer_mac_addr || !anqp_req)
+		return;
+	if (anqp_req_len > (0xFFFF - sizeof(*req_data)))
+		return;
 	buflen = sizeof(*req_data) + anqp_req_len;
 	os_alloc_mem(NULL, (UCHAR **)&buf, buflen);
+	if (!buf)
+		return;
 	NdisZeroMemory(buf, buflen);
 	req_data = (struct anqp_req_data *)buf;
 	req_data->ifindex = RtmpOsGetNetIfIndex(net_dev);
@@ -180,10 +192,8 @@ VOID SendGASRsp(
 	if (bPeerFound == FALSE)
 		return;
 
-	if (Event->u.GAS_RSP_DATA.AdvertisementProID == ACCESS_NETWORK_QUERY_PROTOCOL) {
-		/* Advertisement protocol element + Query response length field */
-		VarLen += 6;
-	}
+	/* Advertisement protocol element + Query response length field */
+	VarLen += 6;
 
 	if (Event->EventType == GAS_RSP) {
 		/* Query response field*/
@@ -344,11 +354,16 @@ VOID ReceiveGASInitReq(
 
 	MTWF_LOG(DBG_CAT_PROTO, CATPROTO_WNM, DBG_LVL_TRACE, ("%s\n", __func__));
 
+	if (Elem->MsgLen < (sizeof(HEADER_802_11) + 9))
+		return;
+
 	for (APIndex = 0; APIndex < MAX_MBSSID_NUM(pAd); APIndex++) {
 		/*
 		according to 802.11-2012, public action frame may have Wildcard BSSID in addr3,
 		use addr1(DA) for searching instead.
 		*/
+		if (!pAd->ApCfg.MBSSID[APIndex].wdev.if_dev)
+			continue;
 		if (MAC_ADDR_EQUAL(GASFrame->Hdr.Addr1, pAd->ApCfg.MBSSID[APIndex].wdev.bssid)) {
 			pGASCtrl = &pAd->ApCfg.MBSSID[APIndex].GASCtrl;
 			break;
@@ -358,6 +373,15 @@ VOID ReceiveGASInitReq(
 	if (!pGASCtrl) {
 		MTWF_LOG(DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_TRACE,
 				 ("%s Can not find Peer Control DA=%02X:%02X:%02X:%02X:%02X:%02X\n", __func__, PRINT_MAC(GASFrame->Hdr.Addr1)));
+		return;
+	}
+
+	NdisMoveMemory(&VarLen, GASFrame->u.GAS_INIT_REQ.Variable + 4, 2);
+	VarLen = le2cpu16(VarLen);
+	if ((ULONG)VarLen > (Elem->MsgLen - (sizeof(HEADER_802_11) + 9)) ||
+		VarLen > (0xFFFF - sizeof(*Event) - 9)) {
+		MTWF_LOG(DBG_CAT_PROTO, CATPROTO_WNM, DBG_LVL_ERROR,
+				 ("Invalid GAS QueryReqLen(%u), MsgLen(%lu)\n", VarLen, Elem->MsgLen));
 		return;
 	}
 
@@ -438,8 +462,6 @@ VOID ReceiveGASInitReq(
 	RTMP_SEM_LOCK(&pGASCtrl->GASPeerListLock);
 	DlListAddTail(&pGASCtrl->GASPeerList, &GASPeerEntry->List);
 	RTMP_SEM_UNLOCK(&pGASCtrl->GASPeerListLock);
-	NdisMoveMemory(&VarLen, GASFrame->u.GAS_INIT_REQ.Variable + 4, 2);
-	VarLen = le2cpu16(VarLen);
 	os_alloc_mem(NULL, (UCHAR **)&Buf, sizeof(*Event) + VarLen);
 
 	if (!Buf) {
@@ -474,7 +496,21 @@ VOID ReceiveGASInitReq(
 	os_free_mem(Buf);
 	return;
 error:
+	RTMP_SEM_LOCK(&pGASCtrl->GASPeerListLock);
 	DlListDel(&GASPeerEntry->List);
+	RTMP_SEM_UNLOCK(&pGASCtrl->GASPeerListLock);
+
+	if (GASPeerEntry->PostReplyTimerRunning) {
+		RTMPCancelTimer(&GASPeerEntry->PostReplyTimer, &Cancelled);
+		GASPeerEntry->PostReplyTimerRunning = FALSE;
+	}
+	RTMPReleaseTimer(&GASPeerEntry->PostReplyTimer, &Cancelled);
+
+	if (GASPeerEntry->GASRspBufferingTimerRunning) {
+		RTMPCancelTimer(&GASPeerEntry->GASRspBufferingTimer, &Cancelled);
+		GASPeerEntry->GASRspBufferingTimerRunning = FALSE;
+	}
+	RTMPReleaseTimer(&GASPeerEntry->GASRspBufferingTimer, &Cancelled);
 	os_free_mem(GASPeerEntry);
 }
 
@@ -672,6 +708,9 @@ VOID ReceiveGASCBReq(
 	BOOLEAN IsFound = FALSE;
 
 	MTWF_LOG(DBG_CAT_PROTO, CATPROTO_WNM, DBG_LVL_TRACE, ("%s\n", __func__));
+
+	if (Elem->MsgLen < (sizeof(HEADER_802_11) + 3))
+		return;
 
 	for (APIndex = 0; APIndex < MAX_MBSSID_NUM(pAd); APIndex++) {
 		if (MAC_ADDR_EQUAL(GASFrame->Hdr.Addr1, pAd->ApCfg.MBSSID[APIndex].wdev.bssid)) {

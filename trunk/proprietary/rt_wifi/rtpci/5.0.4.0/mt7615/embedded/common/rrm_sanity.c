@@ -51,7 +51,10 @@ BOOLEAN RRM_PeerNeighborReqSanity(
 	PRRM_CONFIG pRrmCfg;
 	UINT8 PeerMeasurementType;
 
-	if ((Fr == NULL) || (pDialogToken == NULL))
+	if ((Fr == NULL) || (pDialogToken == NULL) || (pSsid == NULL) || (pSsidLen == NULL))
+		return result;
+
+	if (MsgLen < (sizeof(HEADER_802_11) + 3))
 		return result;
 
 	MsgLen -= sizeof(HEADER_802_11);
@@ -61,7 +64,7 @@ BOOLEAN RRM_PeerNeighborReqSanity(
 	MsgLen -= 2;
 
 	pEntry = MacTableLookup(pAd, Fr->Hdr.Addr2);
-	if ((pEntry == NULL) || (pEntry->func_tb_idx > pAd->ApCfg.BssidNum))
+	if ((pEntry == NULL) || (pEntry->func_tb_idx >= pAd->ApCfg.BssidNum))
 		return result;
 
 	pRrmCfg = &pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.RrmCfg;
@@ -73,13 +76,21 @@ BOOLEAN RRM_PeerNeighborReqSanity(
 	MsgLen -= 1;
 	eid_ptr = (PEID_STRUCT)pFramePtr;
 
-	while (((UCHAR *)eid_ptr + eid_ptr->Len + 1) < ((PUCHAR)pFramePtr + MsgLen)) {
+	while ((((UCHAR *)eid_ptr + 2) <= ((PUCHAR)pFramePtr + MsgLen)) &&
+		   (((UCHAR *)eid_ptr + 2 + eid_ptr->Len) <= ((PUCHAR)pFramePtr + MsgLen))) {
 		switch (eid_ptr->Eid) {
 		case RRM_NEIGHBOR_REQ_SSID_SUB_ID:
+			if (eid_ptr->Len > MAX_LEN_OF_SSID) {
+				MTWF_LOG(DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+						("Invalid SSID subelement length: %d\n", eid_ptr->Len));
+				return FALSE;
+			}
 			*pSsid = (PCHAR)eid_ptr->Octet;
 			*pSsidLen = eid_ptr->Len;
 			break;
 		case RRM_NEIGHBOR_REQ_MEASUREMENT_REQUEST_SUB_ID:
+			if (eid_ptr->Len < 3)
+				return FALSE;
 			MTWF_LOG(DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_TRACE,
 						("%s - Got STA Measurement Request\n", __func__));
 			pRrmCfg->PeerMeasurementToken = eid_ptr->Octet[0];

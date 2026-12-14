@@ -791,7 +791,7 @@ VOID RRM_PeerNeighborReqAction(
 	} else {
 		if (RRM_PeerNeighborReqSanity(pAd, Elem->Msg, Elem->MsgLen, &DialogToken, &pSsid, &SsidLen)) {
 			MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_TRACE, ("DialogToken=%x\n", DialogToken));
-			snprintf(ssidbuf, sizeof(ssidbuf), "%s", pSsid);
+			snprintf(ssidbuf, sizeof(ssidbuf), "%.*s", SsidLen, pSsid);
 			ssidbuf[SsidLen] = '\0';
 			//MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_ERROR, ("pSsid=%s\n", ssidbuf));
 			MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_TRACE, ("pSsid=%s\n", ssidbuf));
@@ -2483,7 +2483,7 @@ VOID RRM_PeerMeasureReqAction(
 		ScanTab = get_scan_tab_by_wdev(pAd, wdev);
 		if (!ScanTab)
 			return;
-		snprintf(ssidbuf, sizeof(ssidbuf), "%s", pSsid);
+		snprintf(ssidbuf, sizeof(ssidbuf), "%.*s", SsidLen, pSsid);
 		ssidbuf[SsidLen] = '\0';
 		MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_INFO, ("pSsid=%s\n", ssidbuf));
 		MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_INFO, ("SsidLen=%d\n", SsidLen));

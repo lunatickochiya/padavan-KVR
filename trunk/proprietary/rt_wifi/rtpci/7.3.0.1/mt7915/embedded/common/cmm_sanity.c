@@ -1155,19 +1155,29 @@ BOOLEAN PeerBeaconAndProbeRspSanity(
 			break;
 
 		case IE_CH_SWITCH_WRAPPER: {
-			INT8 ch_sw_wrp_len = pEid->Len;
+			INT16 ch_sw_wrp_len = pEid->Len;
 			UCHAR *subelement = &pEid->Octet[0];
-			INT8		len_subelement = 0;
+			UINT16		len_subelement = 0;
 
 			while (ch_sw_wrp_len > 0) {
 				len_subelement = *(subelement + 1);
 
+				if ((len_subelement + 2 > ch_sw_wrp_len)) {
+					MTWF_LOG(DBG_CAT_MLME, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+						("Insufficient CH SW WRAP len EID=%d!!\n", *subelement));
+					break;
+				}
+
 				if (*subelement == IE_WIDE_BW_CH_SWITCH) {
-					NdisMoveMemory(&ie_list->cmm_ies.wb_info, subelement, len_subelement);
+					subelement += 2;
+					if (len_subelement == sizeof(ie_list->cmm_ies.wb_info))
+						NdisMoveMemory(&ie_list->cmm_ies.wb_info, subelement, len_subelement);
+					MTWF_LOG(DBG_CAT_MLME, DBG_SUBCAT_ALL, DBG_LVL_DEBUG,
+						("%s:%d Rx IE_WIDE_BW_CH_SWITCH\n", __func__, __LINE__));
 					break;
 				} else {
-					subelement  += ch_sw_wrp_len;
-					ch_sw_wrp_len -= ch_sw_wrp_len;
+					subelement  += len_subelement + 2;
+					ch_sw_wrp_len -= len_subelement + 2;
 				}
 			}
 		}

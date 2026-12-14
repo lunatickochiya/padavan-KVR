@@ -291,6 +291,26 @@ VOID TYPE_FUNC FT_KDP_EventInform(
 		return;
 	}
 
+	if (ApIdx >= MAX_MBSSID_NUM(pAd)) {
+		MTWF_LOG(DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+				 ("ap_ftkd> Invalid ApIdx(%u)!\n", ApIdx));
+		return;
+	}
+
+	if (EventLen > (sizeof(pFtKdp->Content) - sizeof(FT_KDP_EVT_HEADER))) {
+		MTWF_LOG(DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+				 ("ap_ftkd> EventLen(%u) exceeds Content buffer!\n", EventLen));
+		return;
+	}
+
+#ifdef FT_KDP_FUNC_SOCK_COMM
+	if ((RT_SIGNAL_STRUC_HDR_SIZE + sizeof(FT_KDP_EVT_HEADER) + EventLen + 2) > sizeof(RT_SIGNAL_STRUC)) {
+		MTWF_LOG(DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+				 ("ap_ftkd> EventLen(%u) exceeds RT_SIGNAL_STRUC buffer!\n", EventLen));
+		return;
+	}
+#endif /* FT_KDP_FUNC_SOCK_COMM */
+
 #ifndef FT_KDP_FUNC_SOCK_COMM
 	if (CHECK_PID_LEGALITY(pObj->IappPid)) {
 		/* valid, can do next step */

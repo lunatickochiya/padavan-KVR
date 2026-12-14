@@ -4611,14 +4611,18 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
 
 			if (RX_BLK_TEST_FLAG(pRxBlk, fRX_HDR_TRANS)) {
 				pAd->FragFrame.RxSize = DataSize + RXWISize;
-				NdisMoveMemory(pFragBuffer, pRxWI, RXWISize);
-				NdisMoveMemory(pFragBuffer + RXWISize, pData, pAd->FragFrame.RxSize);
+				if (RXWISize > 0)
+					NdisMoveMemory(pFragBuffer, pRxWI, RXWISize);
+				if (pAd->FragFrame.RxSize > 0)
+					NdisMoveMemory(pFragBuffer + RXWISize, pData, pAd->FragFrame.RxSize);
 			} else
 #endif /* HDR_TRANS_RX_SUPPORT */
 			{
 				pAd->FragFrame.RxSize = DataSize + HeaderRoom + RXWISize;
-				NdisMoveMemory(pFragBuffer, pRxWI, RXWISize);
-				NdisMoveMemory(pFragBuffer + RXWISize, FC, pAd->FragFrame.RxSize - RXWISize);
+				if (RXWISize > 0)
+					NdisMoveMemory(pFragBuffer, pRxWI, RXWISize);
+				if (pAd->FragFrame.RxSize > RXWISize)
+					NdisMoveMemory(pFragBuffer + RXWISize, FC, pAd->FragFrame.RxSize - RXWISize);
 			}
 
 			pAd->FragFrame.Sequence = pRxBlk->SN;

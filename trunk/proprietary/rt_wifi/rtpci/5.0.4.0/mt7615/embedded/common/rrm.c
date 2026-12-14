@@ -737,7 +737,7 @@ VOID RRM_PeerNeighborReqAction(
 	{
 		if (RRM_PeerNeighborReqSanity(pAd, Elem->Msg, Elem->MsgLen, &DialogToken, &pSsid, &SsidLen)) {
 			MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_TRACE, ("DialogToken=%x\n", DialogToken));
-			snprintf(ssidbuf, sizeof(ssidbuf), "%s", pSsid);
+			snprintf(ssidbuf, sizeof(ssidbuf), "%.*s", SsidLen, pSsid);
 			ssidbuf[SsidLen] = '\0';
 			//MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_ERROR, ("pSsid=%s\n", pSsid));
 			MTWF_LOG(DBG_CAT_PROTO, CATPROTO_RRM, DBG_LVL_TRACE, ("pSsid=%s\n", ssidbuf));
