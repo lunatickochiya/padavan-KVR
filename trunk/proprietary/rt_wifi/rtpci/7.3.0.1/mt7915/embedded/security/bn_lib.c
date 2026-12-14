@@ -6372,26 +6372,9 @@ end:
 
 static UCHAR randombyte(void)
 {
-	ULONG i;
-	UCHAR R, Result;
-	static ULONG ShiftReg;
-	R = 0;
+	UCHAR R = 0;
 
-	if (ShiftReg == 0)
-		NdisGetSystemUpTime((ULONG *)&ShiftReg);
-
-	for (i = 0; i < 8; i++) {
-		if (ShiftReg & 0x00000001) {
-			ShiftReg = ((ShiftReg ^ LFSR_MASK) >> 1) | 0x80000000;
-			Result = 1;
-		} else {
-			ShiftReg = ShiftReg >> 1;
-			Result = 0;
-		}
-
-		R = (R << 1) | Result;
-	}
-
+	get_random_bytes(&R, sizeof(R));
 	return R;
 }
 

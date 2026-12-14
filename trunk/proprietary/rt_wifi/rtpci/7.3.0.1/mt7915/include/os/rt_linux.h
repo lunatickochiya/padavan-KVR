@@ -18,6 +18,7 @@
 #include <linux/module.h>
 #include <linux/version.h>
 #include <linux/kernel.h>
+#include <linux/random.h>
 #include <linux/spinlock.h>
 #include <linux/init.h>
 #include <linux/string.h>

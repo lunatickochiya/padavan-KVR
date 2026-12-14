@@ -4724,26 +4724,9 @@ VOID Drop(RTMP_ADAPTER *pAd, MLME_QUEUE_ELEM *Elem)
  */
 UCHAR RandomByte(RTMP_ADAPTER *pAd)
 {
-	ULONG i;
-	UCHAR R, Result;
+	UCHAR R = 0;
 
-	R = 0;
-
-	if (pAd->Mlme.ShiftReg == 0)
-		NdisGetSystemUpTime((ULONG *)&pAd->Mlme.ShiftReg);
-
-	for (i = 0; i < 8; i++) {
-		if (pAd->Mlme.ShiftReg & 0x00000001) {
-			pAd->Mlme.ShiftReg = ((pAd->Mlme.ShiftReg ^ LFSR_MASK) >> 1) | 0x80000000;
-			Result = 1;
-		} else {
-			pAd->Mlme.ShiftReg = pAd->Mlme.ShiftReg >> 1;
-			Result = 0;
-		}
-
-		R = (R << 1) | Result;
-	}
-
+	get_random_bytes(&R, sizeof(R));
 	return R;
 }
 
