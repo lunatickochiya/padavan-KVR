@@ -792,7 +792,7 @@ INT PMF_RobustFrameClassify(
 	case SUBTYPE_ACTION: {
 		if  ((IsRx == FALSE)
 			 || (IsRx && (pHdr->FC.Wep == 0))) {
-			UCHAR Category = (UCHAR) (pHdr->Octet[(pHdr->FC.Order ? 4 : 0)]);
+			UCHAR Category = (UCHAR)(pHdr->Octet[(pHdr->FC.Order ? 4 : 0)] & 0x7F);
 
 			switch (Category) {
 			/* Refer to IEEE 802.11w Table7-24 */

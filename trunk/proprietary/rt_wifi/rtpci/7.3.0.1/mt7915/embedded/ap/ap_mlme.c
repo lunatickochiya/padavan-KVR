@@ -598,13 +598,16 @@ BOOLEAN APMsgTypeSubst(
 		break;
 
 	case SUBTYPE_ACTION:
-	case SUBTYPE_ACTION_NO_ACK:
+	case SUBTYPE_ACTION_NO_ACK: {
+		UCHAR Category;
+
 		*Machine = ACTION_STATE_MACHINE;
 		/*  Sometimes Sta will return with category bytes with MSB = 1, if they receive catogory out of their support */
+		Category = (pFrame->Hdr.FC.Order ? pFrame->Octet[4] : pFrame->Octet[0]) & 0x7F;
 #ifdef P2P_SUPPORT
 
 		/*	Vendor specific usage. */
-		if ((pFrame->Octet[0] & 0x7F) == MT2_ACT_VENDOR) { /*  Sometimes Sta will return with category bytes with MSB = 1, if they receive catogory out of their support */
+		if (Category == MT2_ACT_VENDOR) { /*  Sometimes Sta will return with category bytes with MSB = 1, if they receive catogory out of their support */
 			UCHAR	P2POUIBYTE[4] = {0x50, 0x6f, 0x9a, 0x9};
 
 			MTWF_LOG(DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR, ("Vendor Action frame OUI= 0x%x\n", *(PULONG)&pFrame->Octet[1]));
@@ -622,18 +625,13 @@ BOOLEAN APMsgTypeSubst(
 				return FALSE;
 		} else
 #endif /* P2P_SUPPORT */
-			if ((pFrame->Octet[0]&0x7F) > MAX_PEER_CATE_MSG)
+			if (Category > MAX_PEER_CATE_MSG)
 				*MsgType = MT2_ACT_INVALID;
-			else {
-				if (pFrame->Hdr.FC.Order) {
-					/* Bypass HTC 4 bytes to get correct CategoryCode */
-					*MsgType = (pFrame->Octet[4]&0x7F);
-				} else {
-					*MsgType = (pFrame->Octet[0]&0x7F);
-				}
-			}
+			else
+				*MsgType = Category;
 
 		break;
+	}
 
 	default:
 		return FALSE;
