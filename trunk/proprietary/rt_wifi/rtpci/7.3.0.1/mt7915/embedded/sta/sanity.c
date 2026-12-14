@@ -357,8 +357,12 @@ BOOLEAN PeerAssocRspSanity(
 			ft_mic_cont.rsnxe_len = pEid->Len + 2;
 #endif /* DOT11R_FT_SUPPORT */
 			/* Copy whole RSNXE context */
-			NdisMoveMemory(&ie_list->rsnxe_ie_len, pEid, pEid->Len + 2);
-			ie_list->rsnxe_ie_len = pEid->Len + 2;
+			if ((pEid->Len + 2) <= sizeof(ie_list->rsnxe_ie)) {
+				NdisMoveMemory(&ie_list->rsnxe_ie, pEid, pEid->Len + 2);
+				ie_list->rsnxe_ie_len = pEid->Len + 2;
+			} else
+				MTWF_LOG(DBG_CAT_CLIENT, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+					("No enough buffer size for ie_list->rsnxe_ie!\n"));
 			break;
 
 
