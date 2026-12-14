@@ -498,7 +498,7 @@ USHORT APBuildAssociation(
 		{
 #ifdef WSC_AP_SUPPORT
 
-			if (pEntry->bWscCapable == FALSE)
+			if (pEntry->bWscCapable == FALSE || (wdev->WscControl.WscConfMode == WSC_DISABLE))
 #endif /* WSC_AP_SUPPORT */
 			{
 				/* check the validity of the received RSNIE */
@@ -537,6 +537,10 @@ USHORT APBuildAssociation(
 #endif /*CONFIG_OWE_SUPPORT*/
 
 				if (StatusCode != MLME_SUCCESS) {
+					CLEAR_SEC_AKM(pEntry->SecConfig.AKMMap);
+					CLEAR_PAIRWISE_CIPHER(&pEntry->SecConfig);
+					CLEAR_GROUP_CIPHER(&pEntry->SecConfig);
+					pEntry->SecConfig.PmfCfg.UsePMFConnect = FALSE;
 					/* send wireless event - for RSN IE sanity check fail */
 					RTMPSendWirelessEvent(pAd, IW_RSNIE_SANITY_FAIL_EVENT_FLAG, pEntry->Addr, 0, 0);
 					MTWF_LOG(DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR, ("%s : invalid status code(%d) !!!\n", __func__, StatusCode));
@@ -938,11 +942,13 @@ BOOLEAN PeerAssocReqCmmSanity(
 
 			if (NdisEqualMemory(eid_ptr->Octet, WPS_OUI, 4)) {
 #ifdef WSC_AP_SUPPORT
-#ifdef WSC_V2_SUPPORT
+				WSC_CTRL *pWscCtrl = &pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl;
 
-				if ((pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscV2Info.bWpsEnable) ||
-					(pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscV2Info.bEnableWpsV2 == FALSE))
+				if ((pWscCtrl->WscConfMode != WSC_DISABLE)
+#ifdef WSC_V2_SUPPORT
+					&& (pWscCtrl->WscV2Info.bWpsEnable || (pWscCtrl->WscV2Info.bEnableWpsV2 == FALSE))
 #endif /* WSC_V2_SUPPORT */
+				)
 					ie_lists->bWscCapable = TRUE;
 
 #ifdef RT_CFG80211_SUPPORT
@@ -2310,7 +2316,8 @@ SendAssocResponse:
 		/*		POS_COOKIE pObj = (POS_COOKIE) pAd->OS_Cookie; */
 		{
 			/* send association ok message to IAPPD */
-			if (IS_ENTRY_CLIENT(pEntry)) {
+			if (IS_ENTRY_CLIENT(pEntry) &&
+				(tr_entry->PortSecured == WPA_802_1X_PORT_SECURED)) {
 			IAPP_L2_Update_Frame_Send(pAd, pEntry->Addr, pEntry->wdev->wdev_idx);
 			MTWF_LOG(DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_TRACE,
 					 ("####### Send L2 Frame Mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
