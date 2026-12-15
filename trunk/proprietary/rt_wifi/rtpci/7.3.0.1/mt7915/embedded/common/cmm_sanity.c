@@ -1172,7 +1172,7 @@ BOOLEAN PeerBeaconAndProbeRspSanity(
 					subelement += 2;
 					if (len_subelement == sizeof(ie_list->cmm_ies.wb_info))
 						NdisMoveMemory(&ie_list->cmm_ies.wb_info, subelement, len_subelement);
-					MTWF_LOG(DBG_CAT_MLME, DBG_SUBCAT_ALL, DBG_LVL_DEBUG,
+					MTWF_LOG(DBG_CAT_MLME, DBG_SUBCAT_ALL, DBG_LVL_TRACE,
 						("%s:%d Rx IE_WIDE_BW_CH_SWITCH\n", __func__, __LINE__));
 					break;
 				} else {
