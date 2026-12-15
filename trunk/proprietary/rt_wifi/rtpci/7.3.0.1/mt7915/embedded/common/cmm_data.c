@@ -5930,6 +5930,19 @@ INT rx_chk_duplicate_mgmt_frame(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
 VOID rx_802_3_data_frm_announce(RTMP_ADAPTER *pAd, MAC_TABLE_ENTRY *pEntry, RX_BLK *pRxBlk, struct wifi_dev *wdev)
 {
 	FRAME_CONTROL *FC = (FRAME_CONTROL *)pRxBlk->FC;
+#ifdef HDR_TRANS_SUPPORT
+	if (RX_BLK_TEST_FLAG(pRxBlk, fRX_HDR_TRANS) && pEntry &&
+	    (pEntry->Sst == SST_ASSOC) && IS_ENTRY_CLIENT(pEntry)) {
+		STA_TR_ENTRY *tr_entry = &pAd->MacTab.tr_entry[pEntry->wcid];
+
+		if ((tr_entry->PortSecured != WPA_802_1X_PORT_SECURED) &&
+			!RTMPCheckWPAframe(pAd, pEntry, pRxBlk->pTransData,
+					   pRxBlk->TransDataSize, wdev->wdev_idx, TRUE)) {
+			RELEASE_NDIS_PACKET(pAd, pRxBlk->pRxPacket, NDIS_STATUS_FAILURE);
+			return;
+		}
+	}
+#endif /* HDR_TRANS_SUPPORT */
 
 	if (RX_BLK_TEST_FLAG(pRxBlk, fRX_CM) && FC   &&	(FC->Type == FC_TYPE_DATA)) {
 		MTWF_LOG(DBG_CAT_RX, DBG_SUBCAT_ALL, DBG_LVL_WARN, ("%s: CM,	wcid=%d\n", __func__, pRxBlk->wcid));
