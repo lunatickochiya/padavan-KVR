@@ -1060,7 +1060,8 @@ UCHAR sae_handle_auth(
 			pSaeIns = NULL;
 			break;
 		} else if (res == SAE_SILENTLY_DISCARDED) {
-			sae_set_retransmit_timer(pSaeIns);
+			delete_sae_instance(pSaeIns);
+			pSaeIns = NULL;
 			goto unfinished;
 		} else if (res != MLME_SUCCESS) {
 			if ((pSaeIns->state == SAE_NOTHING) || (pSaeIns->state == SAE_COMMITTED)) {
